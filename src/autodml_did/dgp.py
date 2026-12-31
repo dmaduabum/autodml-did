@@ -9,6 +9,10 @@
 
 Parallel trends holds by construction: the untreated trend X'beta + 1 + e2 does
 not depend on D once X is fixed.
+
+simulate_panel also has options for the extended simulation study (weak overlap,
+a nonlinear trend, bounded covariates, less sparse weights). Their defaults give
+exactly the design above.
 """
 
 import numpy as np
@@ -28,7 +32,53 @@ def _equicorrelated_normal(rng, n, p, mean=0.2, rho=0.1):
     return mean + np.sqrt(rho) * common + np.sqrt(1.0 - rho) * own
 
 
-def simulate_panel(n, p=100, seed=0, dose="zhang"):
+def _coefficients(p, overlap=1.0, decay=2.0):
+    """Propensity (gamma), dose (alpha) and trend (beta) coefficients."""
+    j = np.arange(1, p + 1)
+    gamma = overlap * 0.5 / j**decay        # larger `overlap` factor -> weaker overlap
+    alpha = 0.3 / j**decay                  # decay = 1 gives denser propensity/dose models
+    beta = np.where(j <= 6, 0.5 / j, 0.0)
+    return gamma, alpha, beta
+
+
+def _covariates(rng, n, p, kind="gaussian"):
+    """Equicorrelated covariates with mean 0.2, unit variance and correlation 0.1.
+
+    "gaussian" is Zhang's design. "uniform" uses bounded uniform shocks instead,
+    so the dictionary is bounded and P(D = 0 | X) is bounded away from 0 and 1,
+    as the theory assumes.
+    """
+    if kind == "gaussian":
+        return _equicorrelated_normal(rng, n, p)
+    if kind == "uniform":
+        r3 = np.sqrt(3.0)                                   # U(-sqrt3, sqrt3) has variance 1
+        common = rng.uniform(-r3, r3, n)[:, None]
+        own = rng.uniform(-r3, r3, (n, p))
+        return 0.2 + np.sqrt(0.1) * common + np.sqrt(0.9) * own
+    raise ValueError("covariates must be 'gaussian' or 'uniform'")
+
+
+def _trend(X, beta, outcome="linear"):
+    """Untreated trend E[Y_t(0) - Y_{t-1}(0) | X]."""
+    if outcome == "linear":
+        return X @ beta + 1.0
+    if outcome == "nonlinear":                              # smooth, with interactions
+        return (1.0 + np.sin(np.pi * X[:, 0] / 2) + 0.5 * X[:, 1] ** 2
+                + 0.5 * X[:, 2] * X[:, 3] + np.where(X[:, 4] > 0.2, 0.5, -0.5)
+                + 0.25 * np.tanh(X[:, 5]))
+    raise ValueError("outcome must be 'linear' or 'nonlinear'")
+
+
+def _dose_mean(X, alpha, dose="zhang"):
+    if dose == "zhang":
+        return expit(-(X @ alpha))                          # 1 / (1 + exp(X'alpha))
+    if dose == "notebook":
+        return 0.1 * expit(X @ alpha)
+    raise ValueError("dose must be 'zhang' or 'notebook'")
+
+
+def simulate_panel(n, p=100, seed=0, dose="zhang", overlap=1.0, outcome="linear",
+                   covariates="gaussian", decay=2.0):
     """Simulate one two-period panel.
 
     Parameters
@@ -39,8 +89,20 @@ def simulate_panel(n, p=100, seed=0, dose="zhang"):
         Seed. The same seed always gives the same data.
     dose : {"zhang", "notebook"}
         "zhang" uses the paper's dose mean 1 / (1 + exp(X'alpha)), so doses fall in
-        (0, 2). "notebook" reproduces the original preliminary.ipynb, which used
-        0.1 / (1 + exp(-X'alpha)), so doses fall in (0, 1.1).
+        (0, 2). "notebook" reproduces the original preliminary notebook's design.
+    overlap : float
+        Multiplies the propensity coefficients. 1 is Zhang's design; larger values
+        push P(D = 0 | X) toward 0 and 1 (weak overlap, large true weights).
+    outcome : {"linear", "nonlinear"}
+        Shape of the untreated trend. "nonlinear" adds sines, squares, an
+        interaction and a step, where flexible learners should help.
+    covariates : {"gaussian", "uniform"}
+        "uniform" gives a bounded design that satisfies the paper's assumptions.
+    decay : float
+        Coefficients decay like 1 / j^decay. 2 is Zhang's design; 1 makes the
+        propensity and dose models, and hence the true weights, less sparse.
+
+    The defaults reproduce Zhang (2025, Section 5) exactly.
 
     Returns
     -------
@@ -51,29 +113,37 @@ def simulate_panel(n, p=100, seed=0, dose="zhang"):
         X_1 ... X_p
     """
     rng = np.random.default_rng(seed)
-    j = np.arange(1, p + 1)
-    gamma, alpha = 0.5 / j**2, 0.3 / j**2
-    beta = np.where(j <= 6, 0.5 / j, 0.0)
-
-    X = _equicorrelated_normal(rng, n, p)
+    gamma, alpha, beta = _coefficients(p, overlap, decay)
+    X = _covariates(rng, n, p, covariates)
     ctrl = rng.random(n) < expit(X @ gamma)              # P(D = 0 | X)
-
-    if dose == "zhang":
-        dose_mean = expit(-(X @ alpha))                   # 1 / (1 + exp(X'alpha))
-    elif dose == "notebook":
-        dose_mean = 0.1 * expit(X @ alpha)
-    else:
-        raise ValueError("dose must be 'zhang' or 'notebook'")
-    D = np.where(ctrl, 0.0, dose_mean + rng.beta(2.0, 2.0, n))
-
+    D = np.where(ctrl, 0.0, _dose_mean(X, alpha, dose) + rng.beta(2.0, 2.0, n))
     e1, e2, e3 = rng.standard_normal((3, n))
     y_pre = e1
-    y_post_untreated = y_pre + X @ beta + 1.0 + e2
+    y_post_untreated = y_pre + _trend(X, beta, outcome) + e2
     y_post = np.where(ctrl, y_post_untreated, y_post_untreated - 0.5 * D**2 + e3)
-
     data = pd.DataFrame({"dY": y_post - y_pre, "D": D, "ctrl": ctrl.astype(int)})
-    covariates = pd.DataFrame(X, columns=[f"X_{k}" for k in j])
-    return pd.concat([data, covariates], axis=1)
+    covariates_df = pd.DataFrame(X, columns=[f"X_{k}" for k in range(1, p + 1)])
+    return pd.concat([data, covariates_df], axis=1)
+
+
+def true_riesz_h(X, d, h, dose="zhang", overlap=1.0, decay=2.0, n_grid=201, chunk=5000):
+    """True localized weight a_{0,h}(X) = E[K_h(D - d) | X] / P(D = 0 | X).
+
+    Uses the Epanechnikov kernel and integrates the known Beta(2, 2) dose density
+    numerically. This is the target of both estimators at bandwidth h.
+    """
+    from scipy.stats import beta as beta_dist
+    gamma, alpha, _ = _coefficients(X.shape[1], overlap, decay)
+    u = np.linspace(-1, 1, n_grid)
+    K = 0.75 * (1 - u**2)
+    out = np.empty(len(X))
+    for i in range(0, len(X), chunk):                      # chunks keep memory small
+        Xc = X[i:i + chunk]
+        g = expit(Xc @ gamma)
+        m = _dose_mean(Xc, alpha, dose)
+        dens = beta_dist.pdf((d + u[None, :] * h) - m[:, None], 2, 2)
+        out[i:i + chunk] = (1 - g) * np.trapezoid(K[None, :] * dens, u, axis=1) / g
+    return out
 
 
 def true_riesz(X, d, dose="zhang"):

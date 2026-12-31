@@ -89,3 +89,40 @@ def test_monte_carlo_cache_and_resume(tmp_path):
     assert len(files) == 2 and len(first) == 2
     again = run_monte_carlo(cfg, n_reps=2, n_jobs=1, cache_dir=tmp_path, progress=False)
     assert again[["att", "se"]].equals(first[["att", "se"]])
+
+
+# ---- extended simulation options -------------------------------------------------
+
+def test_default_design_unchanged_by_new_options():
+    from autodml_did.dgp import simulate_panel
+    a = simulate_panel(300, p=10, seed=1)
+    b = simulate_panel(300, p=10, seed=1, overlap=1.0, outcome="linear", covariates="gaussian", decay=2.0)
+    assert np.allclose(a.to_numpy(), b.to_numpy())
+
+
+def test_uniform_design_is_bounded_with_overlap():
+    from scipy.special import expit
+    from autodml_did.dgp import simulate_panel, covariate_matrix
+    X = covariate_matrix(simulate_panel(2000, p=20, seed=2, covariates="uniform"))
+    assert np.abs(X).max() < 0.2 + 2 * np.sqrt(3)
+    g = expit(X @ (0.5 / np.arange(1, 21) ** 2))
+    assert g.min() > 0.1 and g.max() < 0.9
+
+
+def test_weak_overlap_increases_true_weights():
+    from autodml_did.dgp import simulate_panel, covariate_matrix, true_riesz_h
+    X = covariate_matrix(simulate_panel(2000, p=20, seed=3))
+    strong = true_riesz_h(X, 0.9, 0.05)
+    weak = true_riesz_h(X, 0.9, 0.05, overlap=3.0)
+    assert np.quantile(weak, 0.99) > np.quantile(strong, 0.99)
+
+
+def test_diagnostics_and_truncation():
+    from autodml_did.dgp import simulate_panel, true_riesz_h
+    from autodml_did.estimators import estimate_att
+    data = simulate_panel(800, p=10, seed=4)
+    truth = lambda X, d, h: true_riesz_h(X, d, h)
+    out = estimate_att(data, [0.9], learners="lasso", riesz_cv=False, truth=truth, truncate=(0.0, 1.0))
+    auto = out[out.method == "autodml"].iloc[0]
+    assert {"w_rmse", "w_max", "imbalance", "imbalance_raw"} <= set(out.columns)
+    assert auto["w_max"] <= 1.0 + 1e-12

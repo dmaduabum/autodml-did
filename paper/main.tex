@@ -51,7 +51,7 @@
 
 \begin{abstract}
 \setstretch{1.1}\noindent
-Many policies arrive in different amounts: a minimum wage binds harder in low-wage regions, and a subsidy is larger for some firms than others. Difference-in-differences with a continuous treatment asks how the effect on the treated, $\ATT(d)$, depends on the dose $d$. Existing double/debiased machine learning estimators of $\ATT(d)$ estimate a conditional density of the dose and a propensity score and divide one by the other, which is unstable when few comparison units resemble the treated ones. I propose an automatic debiased machine learning estimator that avoids this step. Following \citet{chernozhukov2022autodml}, the weight on comparison units in the orthogonal score for a kernel-localized $\ATT(d)$ is the Riesz representer of a simple linear functional, so it can be learned by a localized minimum-distance Lasso that balances the comparison group against the units near $d$, without estimating or inverting any density. I derive the estimator's asymptotic distribution, give a rate for the learned weight under approximate sparsity, and show that precision is governed by the number of treated units near $d$. In simulations, the estimator performs like the DML benchmark and is substantially cheaper to compute with flexible learners such as random forests.
+Many policies arrive in different amounts: a minimum wage binds harder in low-wage regions, and a subsidy is larger for some firms than others. Difference-in-differences with a continuous treatment asks how the effect on the treated, $\ATT(d)$, depends on the dose $d$. Existing double/debiased machine learning estimators of $\ATT(d)$ estimate a conditional density of the dose and a propensity score and divide one by the other, which is unstable when few comparison units resemble the treated ones. I propose an automatic debiased machine learning estimator that avoids this step. Following \citet{chernozhukov2022autodml}, the weight on comparison units in the orthogonal score for a kernel-localized $\ATT(d)$ is the Riesz representer of a simple linear functional, so it can be learned by a localized minimum-distance Lasso that balances the comparison group against the units near $d$, without estimating or inverting any density. I derive the estimator's asymptotic distribution, give a rate for the learned weight under approximate sparsity, and show that precision is governed by the number of treated units near $d$. In simulations, the estimator performs like the DML benchmark and substantially reduces the time spent on additional nuisance estimation with flexible learners such as random forests.
 
 \medskip
 \noindent\textbf{Keywords:} difference-in-differences, continuous treatment, debiased machine learning, Riesz representer, covariate balancing.\\
@@ -85,7 +85,7 @@ This paper proposes a different route, based on the automatic debiased machine l
 \paragraph{Contributions.} The paper makes three contributions.
 \begin{enumerate}[leftmargin=*,itemsep=2pt]
 \item \textbf{An Auto-DML estimator for continuous-treatment DiD.} The starting point is the general result of \citet{chernozhukov2022autodml}: the debiasing term in an orthogonal score for a linear functional of a regression is that functional's Riesz representer. In Zhang's score for the kernel-localized parameter $\ATT_h(d)$, the relevant functional is the kernel-weighted mean of the comparison trend near $d$, and its Riesz representer is the weight in~\eqref{eq:intro-weight} (Proposition~\ref{prop:riesz}). This is the continuous-dose analogue of their example for the average treatment effect on the treated, with the treatment indicator replaced by kernel weights. Because the target is the localized parameter, the characterization holds for every bandwidth, unlike the dose--response setting of \citet{klosin2021}, where it holds only as $h\to 0$. The resulting estimator is a localized minimum-distance Lasso whose first-order condition is an approximate balancing condition (Proposition~\ref{prop:balance}). It needs one machine-learning fit (for the outcome trend) and one small Lasso per dose, and it estimates neither the conditional density nor the propensity score separately, so it never inverts an estimated probability.
-\item \textbf{Asymptotic theory.} I give a convergence rate for the learned weight under approximate sparsity (Lemma~\ref{lem:riesz-rate}), derive the asymptotic distribution of the estimator under a product-rate condition on the two nuisance errors (Theorem~\ref{thm:normality}), and show that a simple variance estimator is consistent. Unlike in \citet{klosin2021}, the kernel enters the target vector of the Lasso rather than its Gram matrix, so the Gram matrix is a plain average over comparison units and converges at the parametric rate (Lemma~\ref{lem:moments}). The asymptotic variance depends only on the units near dose $d$ (Remark~\ref{rem:variance}).
+\item \textbf{Asymptotic theory.} I give convergence rates for the learned weight in sparse and dense regimes (Lemmas~\ref{lem:riesz-rate} and~\ref{lem:dense}), derive the asymptotic distribution of the estimator under a product-rate condition on the two nuisance errors (Theorem~\ref{thm:normality}), and show that a simple variance estimator is consistent. Unlike in \citet{klosin2021}, the kernel enters the target vector of the Lasso rather than its Gram matrix, so the Gram matrix is a plain average over comparison units and converges at the parametric rate (Lemma~\ref{lem:moments}). The asymptotic variance depends only on the units near dose $d$ (Remark~\ref{rem:variance}).
 \item \textbf{Simulation evidence and software.} In the design of \citet{zhang2025}, the Auto-DML and DML estimators have similar bias, spread and coverage. With random-forest learners, Auto-DML's nuisance estimation costs about one-fifth as much as DML's. Code for the estimator and the Monte Carlo study is available as a Python package.
 \end{enumerate}
 
@@ -256,7 +256,7 @@ The vector $M$ is the kernel-weighted mean of the dictionary among units near $d
 \hat\rho = \arg\min_{\rho\in\mathbb R^p}\; \Big\{-2\rho'\hat M + \rho'\hat G_\varepsilon\rho + 2r \sum_{j=1}^p \hat\psi_j\abs{\rho_j}\Big\},
 \qquad \hat a(x) = b(x)'\hat\rho,
 \end{equation}
-where $\hat M = \En[\Khi\, b(X_i)]$, $\hat G = \En[C_i\, b(X_i)b(X_i)']$, $\hat G_\varepsilon = \hat G + \varepsilon I_p$, $\En$ denotes the sample average, $r > 0$ is a penalty level and $\hat\psi_j > 0$ are penalty loadings. The small ridge $\varepsilon > 0$ (I use $\varepsilon = 10^{-6}$) makes the objective strictly convex, so the minimizer exists and is unique even when $\hat G$ is singular, as it is whenever $p$ exceeds the number of controls. Without it, a minimizer need not exist: along a direction $v$ with $\hat Gv = 0$, the objective is linear in the step size and can decrease without bound if $v'\hat M$ exceeds the penalty. Two features of~\eqref{eq:lasso} are worth stressing.
+where $\hat M = \En[\Khi\, b(X_i)]$, $\hat G = \En[C_i\, b(X_i)b(X_i)']$, $\hat G_\varepsilon = \hat G + \varepsilon I_p$, $\En$ denotes the sample average, $r > 0$ is a penalty level and $\hat\psi_j > 0$ are penalty loadings. The small ridge $\varepsilon = \varepsilon_n > 0$ makes the objective strictly convex, so the minimizer exists and is unique even when $\hat G$ is singular, as it is whenever $p$ exceeds the number of controls. Without it, a minimizer need not exist: along a direction $v$ with $\hat Gv = 0$, the objective is linear in the step size and can decrease without bound if $v'\hat M$ exceeds the penalty. In the theory, $\varepsilon_n\to 0$ faster than the noise level of $\hat M$ (Lemma~\ref{lem:riesz-rate}); the implementation uses the fixed value $\varepsilon = 10^{-6}$, which is several orders of magnitude below that noise level at the sample sizes considered here. Two features of~\eqref{eq:lasso} are worth stressing.
 
 First, the dictionary depends only on $X$: localization enters exclusively through the target moment $\hat M$, and the comparison-group indicator exclusively through $\hat G$. This is the same structure as in \citet{klosin2021}, with the roles reversed: in her estimator the kernel weights the Gram matrix and the target vector is an unweighted mean. Keeping the dictionary small keeps the Lasso cheap: with $p = 100$ covariates and a dictionary of an intercept, levels and squares, $\hat G$ is $201\times 201$ and~\eqref{eq:lasso} is solved in milliseconds.
 
@@ -278,7 +278,7 @@ I follow \citet[Appendix A]{chernozhukov2022autodml}. The penalty level is $r = 
 \[
 \hat\psi_j = \Big(\En\big[\{C_i\, b_j(X_i)\, \tilde a(X_i) - \Khi\, b_j(X_i)\}^2\big]\Big)^{1/2},
 \]
-evaluated at a preliminary estimate $\tilde a$ and updated iteratively. Because the second term involves $\Khi$, which is of order $1/h$ near $d$, the loadings scale like $h^{-1/2}$, so the effective penalty $r\hat\psi_j$ scales like $\sqrt{\log p/(nh)}$. This is the noise level of $\hat M$ (Lemma~\ref{lem:moments}), which is what the theory requires; Lemma~\ref{lem:riesz-rate} uses $\log(p\vee n)$ in place of $\log p$ to obtain a cleaner probability bound, a difference of a logarithmic factor. The constant $c_1$ is chosen from $\{1.25, 1, 0.75, 0.5\}$ by cross-validating the sample Riesz loss $\En[-2\Khi\,\hat a(X_i) + C_i\,\hat a(X_i)^2]$. Implementation details are in Appendix~\ref{app:implementation}.
+evaluated at a preliminary estimate $\tilde a$ and updated iteratively. Because the second term involves $\Khi$, which is of order $1/h$ near $d$, the loadings scale like $h^{-1/2}$, so the effective penalty $r\hat\psi_j$ scales like $\sqrt{\log p/(nh)}$. This is the noise level of $\hat M$ (Lemma~\ref{lem:moments}). The constant $c_1$ is chosen from $\{1.25, 1, 0.75, 0.5\}$ by cross-validating the sample Riesz loss $\En[-2\Khi\,\hat a(X_i) + C_i\,\hat a(X_i)^2]$. This practical rule differs from the procedure covered by the theory. Lemmas~\ref{lem:riesz-rate} and~\ref{lem:dense} analyze a penalty $c\sqrt{\log(p\vee n)/n}$ with a fixed, sufficiently large constant $c$ and loadings treated as given, whereas the rule above chooses among small constants by cross-validation, uses $\Phi^{-1}(1-c_2/(2p))$ in place of $\sqrt{\log(p\vee n)}$, and updates the loadings iteratively. The theory does not cover the cross-validated rule; extending it, as \citet{chernozhukov2022rr} do for related estimators, is left for future work. Implementation details are in Appendix~\ref{app:implementation}.
 
 \subsection{Cross-fitting and inference}
 
@@ -295,7 +295,7 @@ The estimator is $\hat\theta(d) = L^{-1}\sum_\ell \hat\theta_\ell$. The variance
 \end{equation}
 and a 95 percent confidence interval is $\hat\theta(d) \pm 1.96\,\widehat{\mathrm{SE}}$. The term $-\hat\theta(d)\Khi$ accounts for the estimation of the denominator \citep[eq.~4.2]{zhang2025}.
 
-The requirement in step~1 that $\hat\mu_0$ be fit on controls only is not a detail. If $\hat\mu_0$ is fit on all units, it estimates $\E[\Delta Y\mid X]$, which includes treatment effects, and Lemma~\ref{lem:mixed-bias} applies with an outcome-model error that does not shrink: the estimator is then consistent only if the weight is estimated consistently, and otherwise its bias is the product in Lemma~\ref{lem:mixed-bias}, whose size and sign depend on the design.
+The requirement in step~1 that $\hat\mu_0$ be fit on controls only is not a detail. If $\hat\mu_0$ is fit on all units, it estimates $\E[\Delta Y\mid X]$, which includes treatment effects, and Lemma~\ref{lem:mixed-bias} applies with an outcome-model error that does not shrink: consistent estimation of the weight is then sufficient (though not necessary) for consistency, and otherwise the bias is the product in Lemma~\ref{lem:mixed-bias}, whose size and sign depend on the design.
 
 % =====================================================================
 \section{Asymptotic theory}\label{sec:theory}
@@ -331,13 +331,19 @@ There are a sequence $s = s_n$ and vectors $\rho_h \in\mathbb R^p$ with at most 
 for a constant $A$, $\abs{\rho_h}_2 \le A$, and the \emph{restricted eigenvalue} condition holds: for some $\phi > 0$ and all $\Delta\in\mathbb R^p$ in the cone $\abs{\Delta_{S^c}}_1 \le \bar c\,\abs{\Delta_S}_1$, where $S$ is the support of $\rho_h$ and $\bar c = 3\bar\psi/\underline\psi$ for the loading bounds in Lemma~\ref{lem:riesz-rate}, $\Delta' G\Delta \ge \phi\, \abs{\Delta_S}_2^2$.
 \end{assumption}
 
-Assumption~\ref{as:sparse} says that a small number of dictionary terms suffice to approximate the balancing weight, uniformly in $h$. If, in addition, $f_{D\mid X}(\cdot\mid x)$ is twice differentiable near $d$ with a second derivative bounded uniformly in $x$, then $a_{0,h}$ is within $O(h^2)$ of $f_{D\mid X}(d\mid\cdot)/g(\cdot)$, and since $h^2 = o\big((nh)^{-1/2}\big)$ under undersmoothing it suffices that this limit is approximately sparse. Otherwise the assumption is imposed directly on $a_{0,h}$. The cone in the restricted eigenvalue condition is wider than the usual $\abs{\Delta_{S^c}}_1 \le 3\abs{\Delta_S}_1$ because the penalty loadings are unequal. The restricted eigenvalue condition is on the Gram matrix of the \emph{controls}: it fails if the dictionary contains functions that are nearly collinear among comparison units. Weak overlap shows up here, because the controls then cover parts of the covariate space poorly. \citet{klosin2021} also considers a ``dense'' regime in which $\abs{\rho_h}_1$ is bounded but $\rho_h$ need not be sparse; I return to it in Remark~\ref{rem:dense}.
+Assumption~\ref{as:sparse} says that a small number of dictionary terms suffice to approximate the balancing weight, uniformly in $h$. If, in addition, $f_{D\mid X}(\cdot\mid x)$ is twice differentiable near $d$ with a second derivative bounded uniformly in $x$, then $a_{0,h}$ is within $O(h^2)$ of $f_{D\mid X}(d\mid\cdot)/g(\cdot)$, and since $h^2 = o\big((nh)^{-1/2}\big)$ under undersmoothing it suffices that this limit is approximately sparse. Otherwise the assumption is imposed directly on $a_{0,h}$. The cone in the restricted eigenvalue condition is wider than the usual $\abs{\Delta_{S^c}}_1 \le 3\abs{\Delta_S}_1$ because the penalty loadings are unequal. The restricted eigenvalue condition is on the Gram matrix of the \emph{controls}: it fails if the dictionary contains functions that are nearly collinear among comparison units. Weak overlap shows up here, because the controls then cover parts of the covariate space poorly. \citet{klosin2021} also considers a ``dense'' regime in which $\abs{\rho_h}_1$ is bounded but $\rho_h$ need not be sparse; Lemma~\ref{lem:dense} covers that case.
 
 \begin{assumption}[Nuisance estimators]\label{as:outcome}
 On each fold, $\norm{\hat\mu_{0,\ell} - \mu_0} \to_p 0$ and $\sup_x\abs{\hat a_\ell(x) - a_0(x)} = \Op(1)$.
 \end{assumption}
 
 Assumption~\ref{as:outcome} is all that Theorem~\ref{thm:normality} requires of the weight estimator beyond the product condition~\eqref{eq:product}; Assumptions~\ref{as:dictionary} and~\ref{as:sparse} are used only to verify that condition for the Lasso (Lemma~\ref{lem:riesz-rate} and Corollary~\ref{cor:rate}). Theorem~\ref{thm:normality} therefore applies to any weight estimator that satisfies these conditions.
+
+The Lasso of Section~\ref{sec:estimator} does not by itself deliver the uniform bound in Assumption~\ref{as:outcome}: Lemmas~\ref{lem:riesz-rate} and~\ref{lem:dense} control its mean-square error, not its supremum. The theory therefore uses the \emph{truncated} weight
+\[
+\tilde a(x) = \min\big\{\bar A,\, \max\{0, \hat a(x)\}\big\}, \qquad \bar A \ge \sup_x a_{0,h}(x).
+\]
+Under Assumptions~\ref{as:overlap} and~\ref{as:regularity}(i), $0 \le a_{0,h} = f_h(d\mid\cdot)/g \le \bar f/\kappa$, so such a bound exists. Because truncation projects $\hat a(x)$ onto an interval that contains $a_{0,h}(x)$, it cannot increase the error at any point: $\abs{\tilde a(x) - a_{0,h}(x)} \le \abs{\hat a(x) - a_{0,h}(x)}$. Hence $\tilde a$ inherits the rates of Lemmas~\ref{lem:riesz-rate} and~\ref{lem:dense}, and $\sup_x\abs{\tilde a(x) - a_{0,h}(x)} \le \bar A$, so Assumption~\ref{as:outcome} holds for $\tilde a$ whenever the outcome model is consistent. The balance property of Proposition~\ref{prop:balance} applies to the untruncated $\hat a$, not to $\tilde a$; truncation trades exact balance for bounded weights. The implementation offers truncation as an option, and the simulations in Section~\ref{sec:sims} report the untruncated estimator.
 
 \subsection{Results}
 
@@ -380,7 +386,7 @@ and $nh\,\widehat{\mathrm{SE}}^2 = h\hat\sigma^2 \to_p V$. Consequently $P\big(\
 \end{theorem}
 
 \begin{corollary}[Sufficient condition on the outcome model]\label{cor:rate}
-Under the assumptions of Lemma~\ref{lem:riesz-rate}, the product condition~\eqref{eq:product} holds whenever
+Under the assumptions of Lemma~\ref{lem:riesz-rate}, the product condition~\eqref{eq:product} holds for $\hat a$ and for its truncation $\tilde a$ whenever
 \[
 \sqrt{s\log(p\vee n)}\;\cnorm{\hat\mu_{0,\ell} - \mu_0} \to_p 0.
 \]
@@ -388,16 +394,27 @@ Under the assumptions of Lemma~\ref{lem:riesz-rate}, the product condition~\eqre
 
 The corollary shows the trade-off between the two nuisance functions. Because the weight is learned at rate $\sqrt{s\log(p\vee n)/(nh)}$ and the target precision is $(nh)^{-1/2}$, the factors of $nh$ cancel, and the outcome model only has to be consistent at a rate faster than $1/\sqrt{s\log(p\vee n)}$. The burden falls on the sparsity of the weight rather than on the speed of the outcome model.
 
+In the \emph{dense} regime, the weight is approximated by many small coefficients rather than a few large ones. The restricted eigenvalue condition is then not needed, at the cost of a slower rate.
+
+\begin{lemma}[Rate for the learned weight, dense regime]\label{lem:dense}
+Suppose Assumptions~\ref{as:iid}--\ref{as:dictionary} hold, the loadings, penalty level and ridge are as in Lemma~\ref{lem:riesz-rate}, and there are vectors $\rho_h$ with $\abs{\rho_h}_1 \le A_1$ and $\cnorm{a_{0,h} - b'\rho_h} \le A\sqrt{\log(p\vee n)/(nh)}$ for constants $A_1$ and $A$. Then $\abs{\hat\rho}_1 = \Op(1)$ and
+\[
+\cnorm{\hat a - a_0} = \Op\bigg(\Big(\frac{\log(p\vee n)}{nh}\Big)^{1/4}\bigg).
+\]
+\end{lemma}
+
+\begin{corollary}[Outcome model in the dense regime]\label{cor:dense}
+Under the assumptions of Lemma~\ref{lem:dense}, the product condition~\eqref{eq:product} holds for $\hat a$ and for its truncation $\tilde a$ whenever $(nh)^{1/4}\log(p\vee n)^{1/4}\,\cnorm{\hat\mu_{0,\ell} - \mu_0} \to_p 0$. With $h\propto n^{-1/4}$, this requires the outcome model to converge faster than $n^{-3/16}$, up to a logarithmic factor.
+\end{corollary}
+
+The dense rate is the square root of the sparse rate with $s$ fixed, which mirrors the comparison in \citet{chernozhukov2022rr} and \citet{klosin2021}. The requirement on the outcome model in Corollary~\ref{cor:dense} is correspondingly stronger than in Corollary~\ref{cor:rate}, but it remains weaker than the familiar $o(n^{-1/4})$, because the target precision is $(nh)^{-1/2}$ rather than $n^{-1/2}$.
+
 \begin{remark}[Where the precision comes from]\label{rem:variance}
 The asymptotic variance $V = R(K)\sigma^2(d)/f_D(d)$ depends only on the units near $d$: it is the variance of $\Delta Y - \mu_0(X)$ among them, divided by their density. The comparison units contribute a term of order one to the variance of the score, which is negligible next to the order-$1/h$ contribution of the kernel-weighted units (Appendix~\ref{app:proofs}). Put plainly, the confidence interval for $\theta(d)$ is about as wide as if we had observed the counterfactual trends of the roughly $2nh f_D(d)$ units within $h$ of $d$. In the simulations of Section~\ref{sec:sims}, that is about 95 of 2,000 units at $d = 0.9$. A large comparison group helps us learn $\mu_0$ and $a_0$, but it does not make the interval narrower. The finite-sample variance estimator~\eqref{eq:varhat} keeps the comparison-unit term anyway, which makes it slightly larger in small samples.
 \end{remark}
 
 \begin{remark}[What direct estimation does and does not do about overlap]\label{rem:overlap}
 The target weight $a_{0,h} = f_h(d\mid\cdot)/g$ is large wherever few comparison units resemble the units near $d$, however it is estimated. Learning it directly removes one source of instability, the inversion of an estimated propensity score that may be close to zero, but it does not remove the underlying scarcity of information: weak overlap still makes $\cnorm{a_{0,h}}$ large, weakens the restricted eigenvalue condition, and inflates the comparison-unit term in the finite-sample variance. The claim of this paper is therefore numerical stability, not a weakening of the overlap condition. Results under weaker overlap, for example in terms of moments of the Riesz representer, are left for future work.
-\end{remark}
-
-\begin{remark}[Dense regime]\label{rem:dense}
-If $\rho_h$ is not sparse but $\abs{\rho_h}_1$ is bounded, the argument of \citet[Theorem 1]{chernozhukov2022rr}, as adapted by \citet[Lemma 5.2]{klosin2021}, suggests the slower rate $\cnorm{\hat a - a_0} = \Op\big((\log p/(nh))^{1/4}\big)$ up to $\log\log n$ factors. With $h\propto n^{-1/4}$, the product condition~\eqref{eq:product} would then require $\cnorm{\hat\mu_0 - \mu_0} = \Op(n^{-d_\mu})$ with $d_\mu > 3/16$, a rate attainable by many machine-learning methods under sparsity or smoothness conditions. Verifying this rate with the moments of Lemma~\ref{lem:moments} is ongoing work.
 \end{remark}
 
 % =====================================================================
@@ -482,7 +499,7 @@ Figure~\ref{fig:tstat} checks the normal approximation of Theorem~\ref{thm:norma
 
 This paper proposes an automatic debiased machine learning estimator for difference-in-differences with a continuous treatment. The key observation is that the weight on comparison units in the orthogonal score for a kernel-localized $\ATT(d)$ is the Riesz representer of a simple linear functional, the kernel-weighted mean of the comparison trend near dose $d$, and that this holds exactly for every bandwidth. That turns the estimation of the weight into a balancing problem that can be solved with a Lasso, without estimating a conditional density or dividing by a propensity score.
 
-Several extensions are natural. First, the estimator delivers $\theta(d)$ along a grid of doses at little extra cost. \citet{zhang2025} already constructs uniform confidence bands for the effect curve with a multiplier bootstrap; establishing such bands with learned weights, which share one Gram matrix across doses, would make the computational advantage concrete. Second, the dense-regime rate in Remark~\ref{rem:dense} and the data-driven penalty loadings should be brought under the theory. Third, the framework extends to multiple periods and staggered adoption by applying the same score to each group--time comparison, as in \citet{callaway2024}; replacing the density-based weights of \citet{haddad2026} with Auto-DML weights is a natural next step. Finally, the bandwidth matters: a data-driven choice that targets coverage rather than mean-squared error would make the method easier to use in practice.
+Several extensions are natural. First, the estimator delivers $\theta(d)$ along a grid of doses at little extra cost. \citet{zhang2025} already constructs uniform confidence bands for the effect curve with a multiplier bootstrap; establishing such bands with learned weights, which share one Gram matrix across doses, would make the computational advantage concrete. Second, the cross-validated penalty and the data-driven loadings used in practice should be brought under the theory. Third, the framework extends to multiple periods and staggered adoption by applying the same score to each group--time comparison, as in \citet{callaway2024}; replacing the density-based weights of \citet{haddad2026} with Auto-DML weights is a natural next step. Finally, the bandwidth matters: a data-driven choice that targets coverage rather than mean-squared error would make the method easier to use in practice.
 
 % =====================================================================
 \newpage
@@ -674,6 +691,25 @@ using $\E[\Kh^2\mid X]\le c/h$, boundedness of $a_0$, and boundedness of the con
 \Big|\,h\,\En[\hat U_i^2] - h\,\En[U_i^2]\,\Big| \le h\,\En[(\hat U_i - U_i)^2] + 2\big(h\,\En[(\hat U_i - U_i)^2]\big)^{1/2}\big(h\,\En[U_i^2]\big)^{1/2} = \op(1),
 \]
 because $h\,\En[U_i^2] = \Op(1)$. Finally, $h\,\En[U_i^2]/f_h^2 = h\,\En[\psi_i^2] \to_p V$ by a weak law of large numbers for triangular arrays, using $\E[(h\psi_i^2)^{1+\delta/2}] \le c\,h^{-\delta/2}$ and $nh\to\infty$, and $\hat f_\ell \to_p f_D(d)$. Hence $h\hat\sigma^2\to_p V$. \qed
+
+\subsection*{Proof of Lemma~\ref{lem:dense}}
+Use the notation of the proof of Lemma~\ref{lem:riesz-rate}, with $\lambda = \sqrt{\log(p\vee n)/(nh)}$.
+
+\emph{Step 1 (noise in the gradient).} Decompose $\hat G_\varepsilon\rho_h - \hat M$ as in Step 1 of that proof. The only change is the first term: $\abs{(\hat G - G)\rho_h}_\infty \le \abs{\rho_h}_1\abs{\hat G - G}_\infty \le A_1\tau\sqrt{\log(p\vee n)/n} = A_1\tau\sqrt h\,\lambda = o(\lambda)$ with probability approaching one, which needs neither sparsity nor $sh = O(1)$. The other terms are bounded as before (with $\abs{\varepsilon\rho_h}_\infty \le \varepsilon A_1 = o(\lambda)$). Hence $\abs{\hat G_\varepsilon\rho_h - \hat M}_\infty \le \tfrac12\lambda_{\min}$ with probability approaching one for $c$ large enough, and we work on that event.
+
+\emph{Step 2 (basic inequality without a cone).} Optimality of $\hat\rho$ and Step 1 give
+\[
+\Delta'\hat G_\varepsilon\Delta \le 2\textstyle\sum_j\lambda_j\abs{\rho_{h,j}} - 2\sum_j\lambda_j\abs{\hat\rho_j} + \lambda_{\min}\abs{\Delta}_1
+\le 2\bar\lambda A_1 - 2\lambda_{\min}\abs{\hat\rho}_1 + \lambda_{\min}\big(\abs{\hat\rho}_1 + A_1\big),
+\]
+using $\abs\Delta_1 \le \abs{\hat\rho}_1 + \abs{\rho_h}_1$. Rearranging, $\Delta'\hat G_\varepsilon\Delta + \lambda_{\min}\abs{\hat\rho}_1 \le 3\bar\lambda A_1$. Both terms on the left are nonnegative, so $\abs{\hat\rho}_1 \le 3A_1\bar\lambda/\lambda_{\min} \le 3A_1\bar\psi/\underline\psi = \Op(1)$ and $\Delta'\hat G_\varepsilon\Delta \le 3\bar\lambda A_1 = \Op(\lambda)$.
+
+\emph{Step 3 (population norm).} Since $\abs{\Delta}_1 = \Op(1)$,
+$\cnorm{b'\Delta}^2 = \Delta'G\Delta \le \Delta'\hat G_\varepsilon\Delta + \abs{\hat G - G}_\infty\abs\Delta_1^2 = \Op(\lambda) + \Op(\sqrt h\,\lambda) = \Op(\lambda)$.
+Therefore $\cnorm{\hat a - a_{0,h}} \le \cnorm{b'\Delta} + \cnorm{b'\rho_h - a_{0,h}} = \Op(\lambda^{1/2}) + O(\lambda) = \Op(\lambda^{1/2})$, because $\lambda\to 0$. \qed
+
+\subsection*{Proof of Corollary~\ref{cor:dense}}
+By Lemma~\ref{lem:dense} and the pointwise contraction of truncation, $\sqrt{nh}\,\cnorm{\tilde a - a_0}\cnorm{\hat\mu_0 - \mu_0} \le \sqrt{nh}\,\cnorm{\hat a - a_0}\cnorm{\hat\mu_0 - \mu_0} = \Op\big((nh)^{1/4}\log(p\vee n)^{1/4}\big)\cnorm{\hat\mu_0 - \mu_0}$. With $h\propto n^{-1/4}$, $(nh)^{1/4} = n^{3/16}$. \qed
 
 \subsection*{Proof of Corollary~\ref{cor:rate}}
 By Lemma~\ref{lem:riesz-rate}, $\sqrt{nh}\,\cnorm{\hat a - a_0}\,\cnorm{\hat\mu_0 - \mu_0} = \Op\big(\sqrt{s\log(p\vee n)}\big)\cnorm{\hat\mu_0-\mu_0}$. \qed

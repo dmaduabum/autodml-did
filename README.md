@@ -12,7 +12,7 @@ Auto-DML estimation of $ATT(d)$ in difference-in-differences with a continuous t
 git clone https://github.com/dmaduabum/autodml-did.git
 cd autodml-did
 pip install -e ".[dev]"        # installs the autodml_did package and its dependencies
-pytest -q                      # 10 fast checks, about 2 seconds
+pytest -q                      # 14 fast checks, a few seconds
 jupyter notebook notebooks/walkthrough.ipynb
 ```
 
@@ -48,6 +48,19 @@ python scripts/run_simulation.py --n 2000 --reps 200 --learners lasso --d 0.5 0.
 * **Resumable:** each finished replication is saved to `results/cache/<config-hash>/`. Stop with Ctrl+C and re-run the same command to continue.
 * **Parallel:** `--jobs -1` uses every core; each worker is limited to one thread.
 * **Timed:** the output reports seconds per replication, and the saved draws include the time per stage.
+
+## Extended simulation study (for the paper)
+
+`scripts/run_all.py` holds every planned experiment (weak overlap, nonlinear trends, dose grids, a bounded design that satisfies the theory, sample size, dimension, bandwidth), each with weight diagnostics for both estimators: weight RMSE, largest weight, share of negative weights, and covariate balance before and after weighting.
+
+```bash
+python scripts/run_all.py --list                     # the plan, in priority order
+python scripts/run_all.py --benchmark                # time each experiment, estimate hours on this machine
+caffeinate -i python scripts/run_all.py --run all    # macOS: keep the laptop awake while it runs
+python scripts/run_all.py --summarize                # one CSV per experiment in results/experiments/
+```
+
+Run it from a terminal, not inside Jupyter. Every finished replication is cached, so you can stop at any time and rerun the same command to continue. Use `--run NAME ...` to run selected experiments, and `--jobs N` to leave some cores free.
 
 ## Results
 
