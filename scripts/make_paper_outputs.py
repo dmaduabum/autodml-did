@@ -51,7 +51,7 @@ def latex_table(rows, with_n):
     cols = "l" + ("r" if with_n else "") + "lrrrrrr"
     head = (r"\begin{tabular}{" + cols + "}\n\\toprule\n"
             + ("$d$ & $n$ & " if with_n else "$d$ & ")
-            + r"Method & Bias & Std & RMSE & AVSE & Cover & $n_{\text{eff}}$ \\" + "\n\\midrule\n")
+            + r"Method & Bias & Std & RMSE & AVSE & Cover & $n_h$ \\" + "\n\\midrule\n")
     body, last = "", None
     for r in rows:
         key = (r["d"], r.get("n"))
